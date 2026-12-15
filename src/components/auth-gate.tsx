@@ -89,7 +89,15 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!personId || !supabase) return;
     const client = supabase;
-    const beat = () => client.from("people").update({ last_seen_at: new Date().toISOString() }).eq("id", personId);
+    let stopped = false;
+    const beat = async () => {
+      const { error: beatError } = await client
+        .from("people")
+        .update({ last_seen_at: new Date().toISOString() })
+        .eq("id", personId);
+      if (stopped || beatError) return;
+      await refresh();
+    };
     void beat();
     const timer = window.setInterval(() => void beat(), 45_000);
     const onVisible = () => {
@@ -97,10 +105,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
+      stopped = true;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [personId]);
+  }, [personId, refresh]);
 
   async function signOut() {
     if (match && supabase) {
