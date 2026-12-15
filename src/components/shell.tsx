@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Menu,
   Plus,
+  Trash2,
   UserRound,
   Users,
   X,
@@ -41,6 +42,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         { href: "/queue", label: "By discipline", icon: ClipboardList },
         { href: "/mine", label: "My requests", icon: UserRound },
         { href: "/new", label: "New request", icon: Plus },
+        { href: "/delete", label: "Delete request", icon: Trash2 },
       ],
     },
     {
