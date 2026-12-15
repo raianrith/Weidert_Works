@@ -1,4 +1,12 @@
-export type Role = "staff" | "discipline_lead" | "coo" | "elt";
+export type Role = string;
+
+export type AppRole = {
+  slug: string;
+  name: string;
+  description: string;
+  system: boolean;
+  sort_order: number;
+};
 
 export type ItemType = "fix" | "project" | "rock";
 
@@ -19,6 +27,7 @@ export type Person = {
   email: string | null;
   role: Role;
   active: boolean;
+  last_seen_at: string | null;
   created_at: string;
 };
 

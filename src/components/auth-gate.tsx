@@ -84,7 +84,28 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     if (match) setActorId(match.id);
   }, [match, setActorId]);
 
+  const personId = match?.id ?? null;
+
+  useEffect(() => {
+    if (!personId || !supabase) return;
+    const client = supabase;
+    const beat = () => client.from("people").update({ last_seen_at: new Date().toISOString() }).eq("id", personId);
+    void beat();
+    const timer = window.setInterval(() => void beat(), 45_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void beat();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [personId]);
+
   async function signOut() {
+    if (match && supabase) {
+      await supabase.from("people").update({ last_seen_at: null }).eq("id", match.id);
+    }
     await supabase?.auth.signOut();
     setActorId(null);
   }

@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { AdminTabs } from "@/components/admin-tabs";
 import { useStore } from "@/components/store";
+import { roleName } from "@/lib/activity";
 import { supabase } from "@/lib/supabase";
 
 export default function PeoplePage() {
-  const { people, disciplines, items, refresh } = useStore();
+  const { people, roles, disciplines, items, refresh } = useStore();
 
   async function toggle(id: string, active: boolean) {
     if (!supabase) return;
@@ -16,13 +18,14 @@ export default function PeoplePage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted">Shared tables</p>
+        <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-muted">Admin Hub</p>
         <h1 className="font-display text-4xl tracking-tight">People and disciplines</h1>
         <span className="rule mt-3 block h-px w-16 bg-brand" />
         <p className="mt-2 max-w-2xl text-sm text-muted">
-          How We Work will use the same people. When someone is marked inactive, their open work is flagged in both places.
+          The roster and the queues they own. Active users shows who is signed in and how the work is split. Roles is where names and assignments change.
         </p>
       </div>
+      <AdminTabs />
       <div className="overflow-hidden rounded-2xl border border-line bg-card shadow-card">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-line text-[11px] uppercase tracking-[0.14em] text-muted">
@@ -51,9 +54,10 @@ export default function PeoplePage() {
                     ) : (
                       person.name
                     )}
-                    {!person.active && <span className="ml-2 text-xs text-copper">Needs a new owner</span>}
+                    {person.email && <span className="mt-0.5 block text-xs text-muted">{person.email}</span>}
+                    {!person.active && <span className="mt-0.5 block text-xs text-copper">Needs a new owner</span>}
                   </td>
-                  <td className="px-3 py-3 capitalize text-muted">{person.role.replaceAll("_", " ")}</td>
+                  <td className="px-3 py-3 text-muted">{roleName(roles, person.role)}</td>
                   <td className="px-3 py-3">{open}</td>
                   <td className="px-5 py-3">
                     <button

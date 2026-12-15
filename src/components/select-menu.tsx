@@ -8,6 +8,7 @@ export type SelectOption = {
   value: string;
   label: string;
   swatch?: string;
+  hint?: string;
 };
 
 type Variant = "field" | "compact" | "pill";
@@ -200,6 +201,143 @@ export function SelectMenu({
         <span className={`min-w-0 flex-1 truncate ${selected && value ? "" : "text-muted"}`}>{shown}</span>
         <ChevronDown
           size={variant === "field" ? 16 : 13}
+          className={`shrink-0 text-current opacity-70 transition duration-200 ${open ? "rotate-180" : ""}`}
+          aria-hidden
+        />
+      </button>
+      {menu}
+    </div>
+  );
+}
+
+export function MultiSelectMenu({
+  values,
+  onToggle,
+  options,
+  ariaLabel,
+  emptyLabel = "None",
+  disabled,
+  className = "",
+}: {
+  values: string[];
+  onToggle: (value: string, selected: boolean) => void;
+  options: SelectOption[];
+  ariaLabel: string;
+  emptyLabel?: string;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const listId = useId();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [box, setBox] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
+  const selected = options.filter((option) => values.includes(option.value));
+  const shown = selected.length > 0 ? selected.map((option) => option.label).join(", ") : emptyLabel;
+
+  function measure() {
+    const node = buttonRef.current;
+    if (!node) return;
+    const rect = node.getBoundingClientRect();
+    const width = Math.max(rect.width, 240);
+    const roomBelow = window.innerHeight - rect.bottom - 12;
+    const roomAbove = rect.top - 12;
+    const openUp = roomBelow < 180 && roomAbove > roomBelow;
+    const available = Math.max(96, openUp ? roomAbove : roomBelow);
+    const maxHeight = Math.min(320, available);
+    const top = openUp ? Math.max(8, rect.top - 6 - maxHeight) : rect.bottom + 6;
+    const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8);
+    setBox({ top, left, width, maxHeight });
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    measure();
+    function onPointer(event: PointerEvent) {
+      const target = event.target as Node;
+      if (buttonRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      setOpen(false);
+    }
+    function onScroll(event: Event) {
+      if (menuRef.current && event.target instanceof Node && menuRef.current.contains(event.target)) return;
+      setOpen(false);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", onScroll, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", onScroll, true);
+    };
+  }, [open]);
+
+  const menu =
+    open && box
+      ? createPortal(
+          <div
+            ref={menuRef}
+            id={listId}
+            role="listbox"
+            aria-label={ariaLabel}
+            aria-multiselectable="true"
+            className="menu-enter fixed z-[80] overflow-auto rounded-xl border border-line bg-card py-1 shadow-[0_18px_40px_rgba(17,39,33,0.16)]"
+            style={{ top: box.top, left: box.left, width: box.width, maxHeight: box.maxHeight }}
+          >
+            {options.map((option) => {
+              const isSelected = values.includes(option.value);
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="option"
+                  aria-selected={isSelected}
+                  className="flex w-full items-start gap-2.5 px-3 py-2 text-left text-sm transition duration-150 hover:bg-paper"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => onToggle(option.value, !isSelected)}
+                >
+                  <span
+                    className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded border ${
+                      isSelected ? "border-brand bg-brand text-white" : "border-line bg-white"
+                    }`}
+                  >
+                    {isSelected && <Check size={12} aria-hidden />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{option.label}</span>
+                    {option.hint && <span className="block truncate text-xs text-muted">{option.hint}</span>}
+                  </span>
+                </button>
+              );
+            })}
+          </div>,
+          document.body,
+        )
+      : null;
+
+  return (
+    <div className={`inline-flex max-w-full ${className}`}>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label={ariaLabel}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={listId}
+        disabled={disabled}
+        onClick={() => setOpen((current) => !current)}
+        className={`inline-flex w-full cursor-pointer items-center gap-2 rounded-lg border border-line bg-white px-2.5 py-1.5 text-left text-xs outline-none transition duration-200 hover:border-ink/25 focus-visible:border-copper focus-visible:ring-2 focus-visible:ring-copper/20 disabled:cursor-not-allowed disabled:opacity-60 ${
+          open ? "border-copper ring-2 ring-copper/20" : ""
+        }`}
+      >
+        <span className={`min-w-0 flex-1 truncate ${selected.length > 0 ? "" : "text-muted"}`}>{shown}</span>
+        <ChevronDown
+          size={13}
           className={`shrink-0 text-current opacity-70 transition duration-200 ${open ? "rotate-180" : ""}`}
           aria-hidden
         />
