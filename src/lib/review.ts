@@ -1,7 +1,7 @@
 import type { Person } from "./types";
 
-const ACTING_REVIEW_EMAIL = "rrith@weidert.com";
-const ACTING_REVIEW_NAME = "raian rith";
+const ACTING_REVIEW_EMAIL = "nmertes@weidert.com";
+const ACTING_REVIEW_NAME = "nicole mertes";
 
 export function actingReviewer(people: Person[]): Person | undefined {
   return (
