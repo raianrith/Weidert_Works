@@ -62,6 +62,10 @@ export type WorkItem = {
   target_date: string | null;
   documentation_url: string | null;
   productive_task_list_id: string | null;
+  request_purpose: string | null;
+  app_area: string | null;
+  request_notes: string | null;
+  impact: string | null;
   elt_confirmed: boolean;
   sort_order: number;
   created_at: string;

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { actingReviewer } from "@/lib/review";
+import { APP_AREAS, isSolutionsDirectory, REQUEST_PURPOSES } from "@/lib/solutions-directory";
 import { supabase } from "@/lib/supabase";
 import { DEFAULT_TASKS, PRODUCTIVE_PROJECT } from "@/lib/types";
 import { btnBrand, TYPE_STYLE } from "@/lib/type-style";
@@ -29,12 +30,14 @@ export function IntakeForm() {
   const [done, setDone] = useState("");
   const [measure, setMeasure] = useState("");
   const [reviewDate, setReviewDate] = useState("");
-  const [affected, setAffected] = useState("");
-  const [hours, setHours] = useState("");
   const [targetDate, setTargetDate] = useState("");
   const [taskListId, setTaskListId] = useState("");
   const [ownerId, setOwnerId] = useState("");
   const [isRock, setIsRock] = useState(false);
+  const [purpose, setPurpose] = useState("");
+  const [appArea, setAppArea] = useState("");
+  const [notes, setNotes] = useState("");
+  const [impact, setImpact] = useState("");
 
   const lead = useMemo(
     () => disciplines.find((discipline) => discipline.id === disciplineId),
@@ -44,6 +47,7 @@ export function IntakeForm() {
   const reviewer = actingReviewer(people);
   const reviewerName = reviewer?.name ?? "the COO";
   const leadName = leadPerson?.role === "coo" ? reviewerName : leadPerson?.name;
+  const directory = isSolutionsDirectory(disciplineId, disciplines);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -52,35 +56,45 @@ export function IntakeForm() {
       setError("Area, title, and description are required.");
       return;
     }
+    if (directory && !purpose) {
+      setError("Choose what this is for.");
+      return;
+    }
     setBusy(true);
     setError(null);
 
-    const itemType = kind === "fix" ? "fix" : isRock ? "rock" : "project";
+    const itemType = kind === "fix" ? "fix" : directory ? "project" : isRock ? "rock" : "project";
     const status = kind === "fix" ? "approved" : "proposed";
+    const fixOwner = leadPerson?.role === "coo" ? reviewer?.id || lead?.owner_id || null : lead?.owner_id || null;
 
     const payload: Record<string, unknown> = {
       title: title.trim(),
       description: description.trim(),
       attachment_url: link.trim() || null,
       item_type: itemType,
-      breadth: kind === "fix" ? "discipline" : breadth,
+      breadth: kind === "fix" || directory ? "discipline" : breadth,
       discipline_id: disciplineId,
       status,
       requester_name: actor.name,
       requester_email: actor.email,
-      owner_id: kind === "fix" ? (leadPerson?.role === "coo" ? reviewer?.id || lead?.owner_id || null : lead?.owner_id || null) : null,
+      owner_id: directory || kind === "project" ? ownerId || null : fixOwner,
       sort_order: Date.now(),
     };
 
-    if (kind === "project") {
+    if (directory) {
+      payload.request_purpose = purpose;
+      payload.app_area = appArea || null;
+      payload.request_notes = notes.trim() || null;
+      payload.impact = impact.trim() || null;
+      payload.review_date = reviewDate || null;
+      payload.target_date = targetDate || null;
+    } else if (kind === "project") {
       payload.owner_id = ownerId || null;
       payload.problem = problem.trim() || null;
       payload.scope = scope.trim() || null;
       payload.definition_of_done = done.trim() || null;
       payload.success_measure = measure.trim() || null;
       payload.review_date = reviewDate || null;
-      payload.affected = affected.trim() || null;
-      payload.estimated_hours = hours.trim() ? Number(hours) : null;
       payload.target_date = targetDate || null;
       payload.productive_task_list_id = taskListId.trim() || null;
     }
@@ -129,7 +143,7 @@ export function IntakeForm() {
                   ? value === "fix"
                     ? "border-[#CCA92C] bg-[#FBF6E3]"
                     : value === "project"
-                      ? isRock
+                      ? isRock && !directory
                         ? "border-[#FF6700] bg-[#FFF4EC]"
                         : "border-[#1F6B56] bg-[#E8F4F0]"
                       : "border-ink bg-paper"
@@ -147,7 +161,7 @@ export function IntakeForm() {
                 {value === "agency" ? null : (
                   <span
                     className={`mr-2 inline-block h-2.5 w-2.5 rounded-sm ${
-                      value === "fix" ? "bg-[#CCA92C]" : isRock ? "bg-[#FF6700]" : "bg-[#1F6B56]"
+                      value === "fix" ? "bg-[#CCA92C]" : isRock && !directory ? "bg-[#FF6700]" : "bg-[#1F6B56]"
                     }`}
                     aria-hidden
                   />
@@ -173,14 +187,20 @@ export function IntakeForm() {
                 className="mt-1.5"
                 placeholder="Select a discipline"
                 value={disciplineId}
-                onChange={setDisciplineId}
+                onChange={(value) => {
+                  setDisciplineId(value);
+                  const next = disciplines.find((discipline) => discipline.id === value);
+                  if (next && isSolutionsDirectory(value, disciplines) && !ownerId && next.owner_id) {
+                    setOwnerId(next.owner_id);
+                  }
+                }}
                 options={disciplines.map((discipline) => ({ value: discipline.id, label: discipline.name }))}
               />
             </label>
             {leadName && (
               <p className="text-sm text-muted">
                 {leadPerson?.role === "coo"
-                  ? `Other is routed to ${reviewerName} for now.`
+                  ? `${lead?.name ?? "This area"} goes to ${reviewerName}.`
                   : `${leadName} owns this queue.`}
               </p>
             )}
@@ -196,7 +216,7 @@ export function IntakeForm() {
               Link
               <input className={field} value={link} onChange={(event) => setLink(event.target.value)} placeholder="https://" />
             </label>
-            {kind === "project" && (
+            {kind === "project" && !directory && (
               <>
                 <label className="block text-sm font-medium">
                   Reach
@@ -234,8 +254,8 @@ export function IntakeForm() {
                 </p>
               </>
             )}
-            {kind === "project" && (
-              <div className={`space-y-3 rounded-xl p-4 ${isRock ? TYPE_STYLE.rock.wash : TYPE_STYLE.project.wash}`}>
+            {(directory || kind === "project") && (
+              <div className={`space-y-3 rounded-xl p-4 ${directory ? (kind === "fix" ? TYPE_STYLE.fix.wash : TYPE_STYLE.project.wash) : isRock ? TYPE_STYLE.rock.wash : TYPE_STYLE.project.wash}`}>
                 <label className="block text-sm font-medium">
                   Owner
                   <SelectMenu
@@ -247,15 +267,64 @@ export function IntakeForm() {
                     options={people.filter((person) => person.active).map((person) => ({ value: person.id, label: person.name }))}
                   />
                 </label>
-                <label className="block text-sm font-medium">Problem<textarea className={field} value={problem} onChange={(event) => setProblem(event.target.value)} /></label>
-                <label className="block text-sm font-medium">Scope<textarea className={field} value={scope} onChange={(event) => setScope(event.target.value)} /></label>
-                <label className="block text-sm font-medium">Definition of done<textarea className={field} value={done} onChange={(event) => setDone(event.target.value)} /></label>
-                <label className="block text-sm font-medium">Success measure<input className={field} value={measure} onChange={(event) => setMeasure(event.target.value)} /></label>
-                <label className="block text-sm font-medium">Review date<input type="date" className={field} value={reviewDate} onChange={(event) => setReviewDate(event.target.value)} /></label>
-                <label className="block text-sm font-medium">Who is affected<textarea className={field} value={affected} onChange={(event) => setAffected(event.target.value)} /></label>
-                <label className="block text-sm font-medium">Estimated hours<input className={field} value={hours} onChange={(event) => setHours(event.target.value)} /></label>
-                <label className="block text-sm font-medium">Target date<input type="date" className={field} value={targetDate} onChange={(event) => setTargetDate(event.target.value)} /></label>
-                <label className="block text-sm font-medium">Productive task list ID<input className={field} value={taskListId} onChange={(event) => setTaskListId(event.target.value)} /></label>
+                {directory ? (
+                  <>
+                    <label className="block text-sm font-medium">
+                      What is this for? <span className="text-copper">*</span>
+                      <SelectMenu
+                        ariaLabel="What is this for?"
+                        className="mt-1.5"
+                        keepOrder
+                        placeholder="Select a category..."
+                        value={purpose}
+                        onChange={setPurpose}
+                        options={REQUEST_PURPOSES.map((option) => ({ value: option, label: option }))}
+                      />
+                    </label>
+                    <label className="block text-sm font-medium">
+                      Where in the app?
+                      <SelectMenu
+                        ariaLabel="Where in the app?"
+                        className="mt-1.5"
+                        keepOrder
+                        placeholder="Select where in the app..."
+                        value={appArea}
+                        onChange={setAppArea}
+                        options={APP_AREAS.map((option) => ({ value: option, label: option }))}
+                      />
+                    </label>
+                    <label className="block text-sm font-medium">
+                      What should we know?
+                      <textarea
+                        className={field}
+                        value={notes}
+                        placeholder="Describe the change, bug, or content gap"
+                        onChange={(event) => setNotes(event.target.value)}
+                      />
+                    </label>
+                    <label className="block text-sm font-medium">
+                      Impact
+                      <textarea
+                        className={field}
+                        value={impact}
+                        placeholder="Who is blocked? How often does this come up?"
+                        onChange={(event) => setImpact(event.target.value)}
+                      />
+                    </label>
+                    <label className="block text-sm font-medium">Review date<input type="date" className={field} value={reviewDate} onChange={(event) => setReviewDate(event.target.value)} /></label>
+                    <label className="block text-sm font-medium">Target date<input type="date" className={field} value={targetDate} onChange={(event) => setTargetDate(event.target.value)} /></label>
+                  </>
+                ) : (
+                  <>
+                    <label className="block text-sm font-medium">Impact Statement/The 'Why'<textarea className={field} value={problem} onChange={(event) => setProblem(event.target.value)} /></label>
+                    <label className="block text-sm font-medium">Scope<textarea className={field} value={scope} onChange={(event) => setScope(event.target.value)} /></label>
+                    <label className="block text-sm font-medium">Definition of done<textarea className={field} value={done} onChange={(event) => setDone(event.target.value)} /></label>
+                    <label className="block text-sm font-medium">Success measure<input className={field} value={measure} onChange={(event) => setMeasure(event.target.value)} /></label>
+                    <label className="block text-sm font-medium">Review date<input type="date" className={field} value={reviewDate} onChange={(event) => setReviewDate(event.target.value)} /></label>
+                    <label className="block text-sm font-medium">Target date<input type="date" className={field} value={targetDate} onChange={(event) => setTargetDate(event.target.value)} /></label>
+                    <label className="block text-sm font-medium">Productive task list ID<input className={field} value={taskListId} onChange={(event) => setTaskListId(event.target.value)} /></label>
+                  </>
+                )}
               </div>
             )}
             {error && <p className="text-sm text-copper">{error}</p>}
@@ -276,7 +345,6 @@ export function IntakeForm() {
           <ul className="mt-2 list-disc space-y-1 pl-4 text-muted">
             <li>A fix lands in the discipline lead’s queue.</li>
             <li>A new idea, build, or rock waits for {reviewerName}, even if a lead submits it.</li>
-            <li>An agency-wide project also needs ELT confirmation at L10 before it is approved.</li>
             <li>It becomes Active after review, once the owner and project details are filled in.</li>
           </ul>
         </div>

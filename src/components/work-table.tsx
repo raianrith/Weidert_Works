@@ -188,7 +188,7 @@ export function WorkTable({
 
   async function changeStatus(item: WorkItem, status: Status) {
     if (status === item.status) return;
-    const blocked = statusBlockReason(item, status);
+    const blocked = statusBlockReason(item, status, disciplines);
     if (blocked) {
       setOpenId(item.id);
       setNotes((current) => ({ ...current, [item.id]: blocked }));
@@ -404,6 +404,7 @@ export function WorkTable({
                             value={item.status}
                             disabled={saving === item.id}
                             onChange={(value) => changeStatus(item, value as Status)}
+                            keepOrder
                             options={STATUSES.map((status) => ({
                               value: status,
                               label: STATUS_LABEL[status],
@@ -432,21 +433,16 @@ export function WorkTable({
                                   <div className="sm:col-span-2">
                                     <Detail label="Description" value={item.description || "No description yet."} />
                                   </div>
-                                  <Detail label="Problem" value={item.problem} />
+                                  <Detail label="What is this for?" value={item.request_purpose} />
+                                  <Detail label="Where in the app?" value={item.app_area} />
+                                  <Detail label="What should we know?" value={item.request_notes} />
+                                  <Detail label="Impact" value={item.impact} />
+                                  <Detail label="Impact Statement/The 'Why'" value={item.problem} />
                                   <Detail label="Scope" value={item.scope} />
                                   <Detail label="Definition of done" value={item.definition_of_done} />
                                   <Detail label="Success measure" value={item.success_measure} />
-                                  <Detail label="Who is affected" value={item.affected} />
                                   <Detail label="Review date" value={formatDay(item.review_date)} />
                                   <Detail label="Target date" value={formatDay(item.target_date)} />
-                                  <Detail
-                                    label="Estimated hours"
-                                    value={
-                                      item.estimated_hours === null || item.estimated_hours === undefined
-                                        ? null
-                                        : String(item.estimated_hours)
-                                    }
-                                  />
                                   <Detail label="Productive task list ID" value={item.productive_task_list_id} />
                                   {item.documentation_url?.trim() && (
                                     <div className="sm:col-span-2">

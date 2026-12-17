@@ -1,7 +1,5 @@
-"use client";
-
-import { AgencyOverview } from "@/components/agency-overview";
+import { redirect } from "next/navigation";
 
 export default function OverviewPage() {
-  return <AgencyOverview />;
+  redirect("/");
 }

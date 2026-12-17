@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { actingReviewer } from "@/lib/review";
 import { missingForActive, ownsItemDiscipline, statusBlockReason } from "@/lib/rules";
+import { APP_AREAS, isSolutionsDirectory, REQUEST_PURPOSES } from "@/lib/solutions-directory";
 import {
   DEFAULT_TASKS,
   PRODUCTIVE_PROJECT,
@@ -33,8 +34,9 @@ export function WorkEditor({ item }: { item: WorkItem }) {
   }, [item]);
 
   const discipline = disciplines.find((row) => row.id === item.discipline_id);
+  const directory = isSolutionsDirectory(draft.discipline_id, disciplines);
   const ownerRecord = people.find((person) => person.id === draft.owner_id);
-  const missing = missingForActive(draft);
+  const missing = missingForActive(draft, disciplines);
 
   function set<K extends keyof WorkItem>(key: K, value: WorkItem[K]) {
     setDraft((current) => (current ? { ...current, [key]: value } : current));
@@ -67,6 +69,10 @@ export function WorkEditor({ item }: { item: WorkItem }) {
         target_date: payload.target_date || null,
         documentation_url: payload.documentation_url,
         productive_task_list_id: payload.productive_task_list_id,
+        request_purpose: payload.request_purpose,
+        app_area: payload.app_area,
+        request_notes: payload.request_notes,
+        impact: payload.impact,
         elt_confirmed: payload.elt_confirmed,
         sort_order: payload.sort_order,
       })
@@ -82,7 +88,7 @@ export function WorkEditor({ item }: { item: WorkItem }) {
   }
 
   async function changeStatus(status: Status) {
-    const blocked = statusBlockReason(draft, status);
+    const blocked = statusBlockReason(draft, status, disciplines);
     if (blocked) {
       setMessage(blocked);
       return;
@@ -147,24 +153,77 @@ export function WorkEditor({ item }: { item: WorkItem }) {
             </label>
           </div>
 
-          <h2 className="pt-2 font-display text-2xl">Project details</h2>
-          <p className="text-sm text-muted">Required before Active. A project cannot move to Shipped without a documentation link.</p>
-          <label className="block text-sm font-medium">
-            Problem
-            <textarea className={field} value={draft.problem || ""} onChange={(event) => set("problem", event.target.value)} />
-          </label>
-          <label className="block text-sm font-medium">
-            Scope, in and out
-            <textarea className={field} value={draft.scope || ""} onChange={(event) => set("scope", event.target.value)} />
-          </label>
-          <label className="block text-sm font-medium">
-            Definition of done
-            <textarea className={field} value={draft.definition_of_done || ""} onChange={(event) => set("definition_of_done", event.target.value)} />
-          </label>
-          <label className="block text-sm font-medium">
-            Success measure
-            <input className={field} value={draft.success_measure || ""} onChange={(event) => set("success_measure", event.target.value)} />
-          </label>
+          <h2 className="pt-2 font-display text-2xl">{directory ? "Solutions Directory" : "Project details"}</h2>
+          <p className="text-sm text-muted">
+            {directory
+              ? "These details stay with the request. A project still needs a documentation link before it can be Shipped."
+              : "Required before Active. A project cannot move to Shipped without a documentation link."}
+          </p>
+          {directory ? (
+            <>
+              <label className="block text-sm font-medium">
+                What is this for?
+                <SelectMenu
+                  ariaLabel="What is this for?"
+                  className="mt-1.5"
+                  keepOrder
+                  placeholder="Select a category..."
+                  value={draft.request_purpose || ""}
+                  onChange={(value) => set("request_purpose", value || null)}
+                  options={REQUEST_PURPOSES.map((purpose) => ({ value: purpose, label: purpose }))}
+                />
+              </label>
+              <label className="block text-sm font-medium">
+                Where in the app?
+                <SelectMenu
+                  ariaLabel="Where in the app?"
+                  className="mt-1.5"
+                  keepOrder
+                  placeholder="Select where in the app..."
+                  value={draft.app_area || ""}
+                  onChange={(value) => set("app_area", value || null)}
+                  options={APP_AREAS.map((area) => ({ value: area, label: area }))}
+                />
+              </label>
+              <label className="block text-sm font-medium">
+                What should we know?
+                <textarea
+                  className={field}
+                  value={draft.request_notes || ""}
+                  placeholder="Describe the change, bug, or content gap"
+                  onChange={(event) => set("request_notes", event.target.value)}
+                />
+              </label>
+              <label className="block text-sm font-medium">
+                Impact
+                <textarea
+                  className={field}
+                  value={draft.impact || ""}
+                  placeholder="Who is blocked? How often does this come up?"
+                  onChange={(event) => set("impact", event.target.value)}
+                />
+              </label>
+            </>
+          ) : (
+            <>
+              <label className="block text-sm font-medium">
+                Impact Statement/The 'Why'
+                <textarea className={field} value={draft.problem || ""} onChange={(event) => set("problem", event.target.value)} />
+              </label>
+              <label className="block text-sm font-medium">
+                Scope, in and out
+                <textarea className={field} value={draft.scope || ""} onChange={(event) => set("scope", event.target.value)} />
+              </label>
+              <label className="block text-sm font-medium">
+                Definition of done
+                <textarea className={field} value={draft.definition_of_done || ""} onChange={(event) => set("definition_of_done", event.target.value)} />
+              </label>
+              <label className="block text-sm font-medium">
+                Success measure
+                <input className={field} value={draft.success_measure || ""} onChange={(event) => set("success_measure", event.target.value)} />
+              </label>
+            </>
+          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium">
               Review date
@@ -176,21 +235,6 @@ export function WorkEditor({ item }: { item: WorkItem }) {
             </label>
           </div>
           <label className="block text-sm font-medium">
-            Who is affected
-            <textarea className={field} value={draft.affected || ""} onChange={(event) => set("affected", event.target.value)} />
-          </label>
-          <label className="block text-sm font-medium">
-            Estimated hours
-            <input
-              type="number"
-              min="0"
-              step="0.5"
-              className={field}
-              value={draft.estimated_hours ?? ""}
-              onChange={(event) => set("estimated_hours", event.target.value === "" ? null : Number(event.target.value))}
-            />
-          </label>
-          <label className="block text-sm font-medium">
             Documentation link
             <input
               className={field}
@@ -199,15 +243,17 @@ export function WorkEditor({ item }: { item: WorkItem }) {
               placeholder="How We Work doc, or the current location until that exists"
             />
           </label>
-          <label className="block text-sm font-medium">
-            Productive task list ID
-            <input
-              className={field}
-              value={draft.productive_task_list_id || ""}
-              onChange={(event) => set("productive_task_list_id", event.target.value)}
-              placeholder="Stored ID, not the list name"
-            />
-          </label>
+          {!directory && (
+            <label className="block text-sm font-medium">
+              Productive task list ID
+              <input
+                className={field}
+                value={draft.productive_task_list_id || ""}
+                onChange={(event) => set("productive_task_list_id", event.target.value)}
+                placeholder="Stored ID, not the list name"
+              />
+            </label>
+          )}
           {draft.breadth === "agency" && (
             <label className="flex items-center gap-2 text-sm">
               <input

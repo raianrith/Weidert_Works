@@ -13,6 +13,14 @@ export type SelectOption = {
 
 type Variant = "field" | "compact" | "pill";
 
+function alphabetical(options: SelectOption[]) {
+  const pinned = options.filter((option) => option.value === "");
+  const names = options
+    .filter((option) => option.value !== "")
+    .sort((a, b) => a.label.localeCompare(b.label, "en", { sensitivity: "base", numeric: true }));
+  return [...pinned, ...names];
+}
+
 const trigger: Record<Variant, string> = {
   field:
     "w-full gap-3 rounded-lg border border-line bg-white px-3 py-2 text-sm hover:border-ink/25 focus-visible:border-copper focus-visible:ring-2 focus-visible:ring-copper/20",
@@ -31,6 +39,7 @@ export function SelectMenu({
   variant = "field",
   className = "",
   buttonClassName = "",
+  keepOrder = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -41,7 +50,9 @@ export function SelectMenu({
   variant?: Variant;
   className?: string;
   buttonClassName?: string;
+  keepOrder?: boolean;
 }) {
+  const listed = keepOrder ? options : alphabetical(options);
   const listId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -66,8 +77,8 @@ export function SelectMenu({
     setBox({ top, left, width, maxHeight });
   }
 
-  const optionsRef = useRef(options);
-  optionsRef.current = options;
+  const optionsRef = useRef(listed);
+  optionsRef.current = listed;
 
   useEffect(() => {
     if (!open) return;
@@ -119,13 +130,13 @@ export function SelectMenu({
       }
       setActive((current) => {
         const delta = event.key === "ArrowDown" ? 1 : -1;
-        return (current + delta + options.length) % Math.max(options.length, 1);
+        return (current + delta + listed.length) % Math.max(listed.length, 1);
       });
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       event.stopPropagation();
       if (!open) setOpen(true);
-      else if (options[active]) choose(options[active].value);
+      else if (listed[active]) choose(listed[active].value);
     } else if (event.key === "Escape" && open) {
       event.preventDefault();
       event.stopPropagation();
@@ -146,7 +157,7 @@ export function SelectMenu({
             className="menu-enter fixed z-[80] overflow-auto rounded-xl border border-line bg-card py-1 shadow-[0_18px_40px_rgba(17,39,33,0.16)]"
             style={{ top: box.top, left: box.left, width: box.width, maxHeight: box.maxHeight }}
           >
-            {options.map((option, index) => {
+            {listed.map((option, index) => {
               const isSelected = option.value === value;
               const isActive = index === active;
               return (
@@ -232,7 +243,8 @@ export function MultiSelectMenu({
   const menuRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
-  const selected = options.filter((option) => values.includes(option.value));
+  const listed = alphabetical(options);
+  const selected = listed.filter((option) => values.includes(option.value));
   const shown = selected.length > 0 ? selected.map((option) => option.label).join(", ") : emptyLabel;
 
   function measure() {
@@ -289,7 +301,7 @@ export function MultiSelectMenu({
             className="menu-enter fixed z-[80] overflow-auto rounded-xl border border-line bg-card py-1 shadow-[0_18px_40px_rgba(17,39,33,0.16)]"
             style={{ top: box.top, left: box.left, width: box.width, maxHeight: box.maxHeight }}
           >
-            {options.map((option) => {
+            {listed.map((option) => {
               const isSelected = values.includes(option.value);
               return (
                 <button

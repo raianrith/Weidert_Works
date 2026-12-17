@@ -6,7 +6,7 @@ import { useState } from "react";
 import {
   Activity,
   BookOpen,
-  Building2,
+  Briefcase,
   ClipboardList,
   Columns3,
   Inbox,
@@ -26,8 +26,7 @@ import { useStore } from "./store";
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { actor, disciplines, people, items } = useStore();
-  const ownsDiscipline = disciplines.some((discipline) => discipline.owner_id === actor?.id);
+  const { actor, people, items } = useStore();
   const reviewer = actingReviewer(people);
   const isReviewer = Boolean(actor && (actor.role === "coo" || actor.id === reviewer?.id));
   const awaiting = items.filter((item) => item.status === "proposed").length;
@@ -35,16 +34,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
     {
       label: "On the Business",
       items: [
-        { href: "/", label: ownsDiscipline ? "Home" : "Overview", icon: LayoutDashboard },
-        ...(isReviewer
-          ? [{ href: "/review", label: "Awaiting Review", icon: Inbox, count: awaiting }]
-          : []),
-        ...(ownsDiscipline ? [{ href: "/overview", label: "Agency", icon: Building2 }] : []),
-        { href: "/board", label: "By status", icon: Columns3 },
-        { href: "/queue", label: "By discipline", icon: ClipboardList },
-        { href: "/mine", label: "My requests", icon: UserRound },
-        { href: "/new", label: "New request", icon: Plus },
-        { href: "/delete", label: "Delete request", icon: Trash2 },
+        { href: "/", label: "Home", icon: LayoutDashboard },
+        { href: "/board", label: "By Status", icon: Columns3 },
+        { href: "/queue", label: "By Discipline", icon: ClipboardList },
+        { href: "/my-work", label: "My Work", icon: Briefcase },
+        { href: "/mine", label: "My Requests", icon: UserRound },
+        { href: "/new", label: "New Request", icon: Plus },
+        { href: "/delete", label: "Delete Request", icon: Trash2 },
+        ...(isReviewer ? [{ href: "/review", label: "Awaiting Review", icon: Inbox, count: awaiting }] : []),
       ],
     },
     {
@@ -55,8 +52,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const admin = {
     label: "Admin Hub",
     items: [
-      { href: "/people", label: "People & disciplines", icon: Users },
-      { href: "/active", label: "Active users", icon: Activity },
+      { href: "/people", label: "People & Disciplines", icon: Users },
+      { href: "/active", label: "Active Users", icon: Activity },
       { href: "/roles", label: "Roles", icon: Shield },
     ],
   };
@@ -77,7 +74,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <p className="px-2 text-[11px] font-medium uppercase tracking-[0.16em] text-white/45">{group.label}</p>
         <div className="mt-2 space-y-1">
           {group.items.map((item) => {
-            const active = pathname === item.href;
+            const active =
+              pathname === item.href || (item.href === "/my-work" && Boolean(actor) && pathname === `/home/${actor?.id}`);
             const Icon = item.icon;
             return (
               <Link
@@ -99,7 +97,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                       active ? "bg-white/20 text-white" : "bg-brand text-white"
                     }`}
                   >
-                    Coming soon
+                    Coming Soon
                   </span>
                 )}
               </Link>
@@ -148,7 +146,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             onClick={() => signOut()}
             className="mt-3 w-full rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/75 transition duration-200 hover:bg-white/10 hover:text-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
-            Sign out
+            Sign Out
           </button>
         </div>
       </div>

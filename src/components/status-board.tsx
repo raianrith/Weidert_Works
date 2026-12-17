@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { assignWorkOwner } from "@/lib/assign";
 import { compareWork, ownsItemDiscipline, statusBlockReason } from "@/lib/rules";
 import { supabase } from "@/lib/supabase";
-import { STATUS_LABEL, TYPE_LABEL, type Status, type WorkItem } from "@/lib/types";
+import { STATUS_LABEL, TYPE_LABEL, type Discipline, type Status, type WorkItem } from "@/lib/types";
 import { TYPE_STYLE } from "@/lib/type-style";
 import { OwnerSelect } from "./owner-select";
 import { useStore } from "./store";
@@ -46,10 +46,14 @@ function columnUnder(x: number, y: number): Status | null {
   return null;
 }
 
-function dropBlock(item: WorkItem, status: Status): string | null {
+function dropBlock(
+  item: WorkItem,
+  status: Status,
+  disciplines: Pick<Discipline, "id" | "slug" | "name">[],
+): string | null {
   if (item.status === status) return null;
   if (status === "declined" && !item.decline_reason?.trim()) return null;
-  return statusBlockReason(item, status);
+  return statusBlockReason(item, status, disciplines);
 }
 
 export function StatusBoard({ items }: { items: WorkItem[] }) {
@@ -93,7 +97,7 @@ export function StatusBoard({ items }: { items: WorkItem[] }) {
 
   async function commit(item: WorkItem, status: Status, extra?: Partial<WorkItem>) {
     const next = { ...item, ...extra, status };
-    const blocked = statusBlockReason(next, status);
+    const blocked = statusBlockReason(next, status, disciplines);
     if (blocked) {
       setNotice(blocked);
       return;
@@ -141,7 +145,7 @@ export function StatusBoard({ items }: { items: WorkItem[] }) {
       setNotice(null);
       return;
     }
-    const blocked = dropBlock(item, status);
+    const blocked = dropBlock(item, status, disciplines);
     if (blocked) {
       setNotice(blocked);
       return;
@@ -228,7 +232,7 @@ export function StatusBoard({ items }: { items: WorkItem[] }) {
           </div>
             {group.statuses.map((status, columnIndex) => {
               const column = visible.filter((item) => item.status === status).sort(compareWork);
-              const block = dragging ? dropBlock(dragging, status) : null;
+              const block = dragging ? dropBlock(dragging, status, disciplines) : null;
               const isOver = over === status && dragging?.status !== status;
               const openToDrop = Boolean(dragging && dragging.status !== status && !block);
               return (

@@ -1,3 +1,4 @@
+import { isSolutionsDirectory } from "./solutions-directory";
 import { STATUS_LABEL, type Discipline, type Status, type WorkItem } from "./types";
 
 export function ownsItemDiscipline(
@@ -9,25 +10,37 @@ export function ownsItemDiscipline(
   return disciplines.some((discipline) => discipline.id === disciplineId && discipline.owner_id === actorId);
 }
 
-export function missingForActive(item: Partial<WorkItem>): string[] {
+type DisciplineRef = Pick<Discipline, "id" | "slug" | "name">;
+
+export function missingForActive(item: Partial<WorkItem>, disciplines: DisciplineRef[] = []): string[] {
   const missing: string[] = [];
+  if (isSolutionsDirectory(item.discipline_id, disciplines)) {
+    if (!item.owner_id) missing.push("Owner");
+    if (!item.request_purpose) missing.push("What is this for?");
+    if (!item.app_area) missing.push("Where in the app?");
+    if (!item.request_notes?.trim()) missing.push("What should we know?");
+    if (!item.impact?.trim()) missing.push("Impact");
+    if (!item.review_date) missing.push("Review date");
+    if (!item.target_date) missing.push("Target date");
+    return missing;
+  }
   if (!item.owner_id) missing.push("Owner");
-  if (!item.problem?.trim()) missing.push("Problem");
+  if (!item.problem?.trim()) missing.push("Impact Statement/The 'Why'");
   if (!item.scope?.trim()) missing.push("Scope");
   if (!item.definition_of_done?.trim()) missing.push("Definition of done");
   if (!item.success_measure?.trim()) missing.push("Success measure");
   if (!item.review_date) missing.push("Review date");
-  if (!item.affected?.trim()) missing.push("Who is affected");
-  if (item.estimated_hours === null || item.estimated_hours === undefined || Number.isNaN(Number(item.estimated_hours))) {
-    missing.push("Estimated hours");
-  }
   if (!item.target_date) missing.push("Target date");
   if (!item.productive_task_list_id?.trim()) missing.push("Productive task list ID");
   if (item.breadth === "agency" && !item.elt_confirmed) missing.push("ELT confirmation at L10");
   return missing;
 }
 
-export function statusBlockReason(item: Partial<WorkItem>, status: Status): string | null {
+export function statusBlockReason(
+  item: Partial<WorkItem>,
+  status: Status,
+  disciplines: DisciplineRef[] = [],
+): string | null {
   if (status === "declined" && !item.decline_reason?.trim()) {
     return "Record why this was declined.";
   }
@@ -35,7 +48,7 @@ export function statusBlockReason(item: Partial<WorkItem>, status: Status): stri
     return "A fix stays with the lead. Send it to project review if it should become Active.";
   }
   if (["active", "shipped", "closed"].includes(status) && item.item_type !== "fix") {
-    const gaps = missingForActive({ ...item, status });
+    const gaps = missingForActive({ ...item, status }, disciplines);
     if (gaps.length) return `Still needed before ${STATUS_LABEL[status]}: ${gaps.join(", ")}.`;
   }
   if (["shipped", "closed"].includes(status) && item.item_type !== "fix" && !item.documentation_url?.trim()) {
